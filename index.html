@@ -37,9 +37,13 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 #stage { position: absolute; left: 50%; top: 50%; width: max(100vw, 177.78vh); aspect-ratio: 16/9; transform: translate(-50%, -50%); }
 #stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pic { background: linear-gradient(#2b3a63, #4a5f92 60%, #39436b), url(wallpaper.png) center/100% 100%; background-blend-mode: multiply; } /* the blue layer turns the picture to night */
-#stage > #train { inset: 64.5% auto auto 0; width: 178.125%; height: auto; transform: translateX(-101%); will-change: transform; visibility: hidden; }
+/* train.webp is drawn at the same scale as the 2560px wallpaper. The spill is its window light on the ground. */
+#stage > #train, #stage > #spill { inset: 62.569% auto auto 0; width: 186.094%; height: 38.889%; transform: translateX(-101%); will-change: transform; visibility: hidden; }
+#stage > #spill { inset: 88.5% auto auto 0; height: 11.5%; background:
+  radial-gradient(ellipse 9% 90% at 92% 10%, #ffe3a066, transparent) , linear-gradient(90deg, transparent 6%, #ffc87a26 12%, #ffc87a12 17%, #a9bd8c1f 22%, #ffc87a26 30%, #ffc87a10 43%, #ffc87a30 50%, #ffc87a26 76%, transparent 84%);
+  -webkit-mask: linear-gradient(transparent, #000 35%, transparent); mask: linear-gradient(transparent, #000 35%, transparent); }
 #front { clip-path: url(#nearby); visibility: hidden; }
-#stage.passing > #train, #stage.passing > #front { visibility: visible; }
+#stage.passing > #train, #stage.passing > #spill, #stage.passing > #front { visibility: visible; }
 #lamps circle { opacity: 0; }
 .ringing #lamps circle { opacity: 1; animation: lamp 1s steps(1) infinite; }
 .ringing #lamps .b { animation-delay: -.5s; }
@@ -206,27 +210,13 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--la
 
 <div id="wall" aria-hidden="true"><div id="stage">
   <div class="pic"></div>
-  <svg id="train" viewBox="0 0 4560 430">
-    <defs><g id="car">
-      <path d="M40 372h1420v26H40z" fill="#0b0f1a"/>
-      <g fill="#070a12"><circle cx="190" cy="400" r="26"/><circle cx="300" cy="400" r="26"/><circle cx="1200" cy="400" r="26"/><circle cx="1310" cy="400" r="26"/></g>
-      <rect y="30" width="1500" height="346" rx="16" fill="#34425f"/>
-      <path d="M16 30h1468l-30-18H46z" fill="#222d48"/>
-      <path d="M0 262h1500v40H0z" fill="#3a5fae"/><path d="M0 310h1500v9H0z" fill="#3a5fae"/>
-      <g fill="#f3dfae"><path d="M50 92h150v116H50zM430 92h260v116H430zM810 92h260v116H810zM1300 92h150v116h-150z"/></g>
-      <g fill="#2d3a56" stroke="#1a2338" stroke-width="5"><path d="M236 72h158v300H236zM726 72h48v300h-48zM1106 72h158v300h-158z"/></g>
-      <g fill="#f3dfae"><path d="M254 92h54v116h-54zM322 92h54v116h-54zM1124 92h54v116h-54zM1192 92h54v116h-54z"/></g>
-      <path d="M315 72v300M1185 72v300" stroke="#1a2338" stroke-width="5"/>
-    </g></defs>
-    <path d="M1490 90h50v270h-50zM3020 90h50v270h-50z" fill="#0b0f1a"/>
-    <use href="#car"/><use href="#car" x="1530"/><use href="#car" x="3060"/>
-    <path d="M4460 86h100v126h-100z" fill="#10192c"/><rect x="4526" y="270" width="34" height="24" fill="#fff3c9"/>
-  </svg>
-  <div class="pic" id="front"></div>
   <svg id="lamps" viewBox="0 0 2560 1440">
     <radialGradient id="red"><stop offset=".2" stop-color="#ffd0c4"/><stop offset=".32" stop-color="#ff4a3c"/><stop offset=".42" stop-color="#ff4a3c" stop-opacity=".45"/><stop offset="1" stop-color="#ff4a3c" stop-opacity="0"/></radialGradient>
     <g fill="url(#red)"><circle cx="772" cy="991" r="62"/><circle class="b" cx="912" cy="991" r="62"/><circle cx="1506" cy="1019" r="42"/><circle class="b" cx="1587" cy="1020" r="42"/></g>
   </svg>
+  <img id="train" src="train.webp" alt="">
+  <div class="pic" id="front"></div>
+  <div id="spill"></div>
 </div></div>
 
 <nav id="icons" aria-label="Desktop"></nav>
@@ -429,10 +419,9 @@ async function train() {
   await wait(1800);
   if (!still.matches) {
     st.classList.add('passing');
-    // the lamps stand behind the train, so hide each one from the nose reaching it until the tail clears
-    const speed = 7205 / 6500;
-    $$('#lamps circle').forEach(c => c.animate({ visibility: ['hidden', 'hidden'] }, { delay: (+c.getAttribute('cx') + 46) / speed, duration: 4560 / speed }));
-    await t.animate([{ transform: 'translateX(-101%)' }, { transform: 'translateX(57%)' }], { duration: 6500, easing: 'linear' }).finished;
+    const run = { transform: ['translateX(-101%)', 'translateX(57%)'] }, timing = { duration: 8000 };
+    $('#spill').animate(run, timing);
+    await t.animate(run, timing).finished;
     st.classList.remove('passing');
   }
   await wait(900);
