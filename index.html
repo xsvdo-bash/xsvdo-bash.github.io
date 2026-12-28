@@ -1,52 +1,552 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>sudo // dev</title>
-  <style>
-    body {
-      background-color: #0d0d0d;
-      color: #ededed;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
-      max-width: 650px;
-      margin: 80px auto;
-      padding: 0 20px;
-      line-height: 1.6;
-    }
-    h1 { font-size: 2rem; margin-bottom: 0.2rem; }
-    .subtitle { color: #888; margin-bottom: 2.5rem; }
-    .card {
-      border: 1px solid #262626;
-      border-radius: 8px;
-      padding: 16px 20px;
-      margin-bottom: 16px;
-      background: #141414;
-    }
-    .card h3 { margin: 0 0 6px 0; font-size: 1.1rem; }
-    .card p { margin: 0; color: #aaa; font-size: 0.95rem; }
-    a { color: #60a5fa; text-decoration: none; margin-right: 16px; }
-    a:hover { text-decoration: underline; }
-    .links { margin-top: 2.5rem; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sudo@sekitsui</title>
+<meta name="description" content="sudo's desktop. Open the terminal, type a command, see what I'm making.">
+<meta property="og:title" content="sudo@sekitsui">
+<meta property="og:description" content="sudo's desktop. Open the terminal, type a command, see what I'm making.">
+<meta name="theme-color" content="#1b2833">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%239fd3dc'><path d='M9 2h6v3h5v2h-5v2H9V7H4V5h5zM9 9.500h6v3h5v2h-5v2H9v-2H4v-2h5zM9 17h6v2h4v2h-4v2H9v-2H5v-2h4z'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;600&family=M+PLUS+1:wght@400;600;700&display=swap">
+<style>
+/* Colours are picked from the wallpaper: night sky, lake, clouds, cliffs, moss, crossing lamp. */
+:root {
+  --ink: #1b2833; --ink-2: #243543; --line: #41586a;
+  --cloud: #dbe9ea; --mist: #a3b9c4;
+  --lake: #7dbdd8; --aqua: #8ed6cf; --moss: #bcc47c; --cliff: #dca585; --iris: #a9b4e6; --lamp: #ff6a5c;
+  --bar: 36px;
+  --mono: "M PLUS 1 Code", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --text: "M PLUS 1", system-ui, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: linear-gradient(#3c5268, #4a7f95 60%, #3f4248 85%); color: var(--cloud); font: 14px/1.5 var(--mono); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: var(--lake); }
+:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- wallpaper, crossing and train ---------- */
+/* The stage is always 16:9 and covers the screen, so things placed on it line up with the picture. */
+#wall { position: fixed; inset: 0; overflow: hidden; }
+#stage { position: absolute; left: 50%; top: 50%; width: max(100vw, 177.78vh); aspect-ratio: 16/9; transform: translate(-50%, -50%); }
+#stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pic { background: url(wallpaper.png) center/100% 100%; }
+#stage > #train { inset: 64.5% auto auto 0; width: 178.125%; height: auto; transform: translateX(-101%); will-change: transform; visibility: hidden; }
+#front { clip-path: url(#nearby); visibility: hidden; }
+#stage.passing > #train, #stage.passing > #front { visibility: visible; }
+.tint { mix-blend-mode: multiply; transition: opacity .6s; opacity: 0; }
+.tint.dusk { background: linear-gradient(#a58bd0, #ff9d76 55%, #d98a74); }
+.tint.night { background: linear-gradient(#2b3a63, #4a5f92 60%, #39436b); }
+[data-sky=dusk] .tint.dusk, [data-sky=night] .tint.night { opacity: 1; }
+#lamps circle { opacity: 0; }
+.ringing #lamps circle { opacity: 1; animation: lamp 1s steps(1) infinite; }
+.ringing #lamps .b { animation-delay: -.5s; }
+@keyframes lamp { 50% { opacity: 0; } }
+
+/* ---------- panel ---------- */
+#panel { position: fixed; inset: 0 0 auto; height: var(--bar); z-index: 9000; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; background: var(--ink); padding: 0 6px; }
+#panel > div { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#panel .right { justify-content: flex-end; }
+#panel button, #panel a { display: flex; align-items: center; justify-content: center; gap: 7px; height: 28px; min-width: 28px; padding: 0 8px; border-radius: 3px; color: var(--cloud); text-decoration: none; white-space: nowrap; }
+#panel button:hover, #panel a:hover { background: var(--line); }
+#menuBtn { color: var(--aqua) !important; }
+#spaces { display: flex; margin-right: 6px; }
+#spaces button { color: var(--mist); }
+#spaces button.has { color: var(--cloud); text-decoration: underline; text-underline-offset: 4px; }
+#spaces button[aria-pressed=true] { background: var(--lake); color: var(--ink); text-decoration: none; font-weight: 600; }
+#tasks { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+#tasks button { color: var(--mist); }
+#tasks button.on { background: var(--ink-2); color: var(--cloud); box-shadow: inset 0 -2px var(--lake); }
+#clock { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- menu ---------- */
+#menu { position: fixed; z-index: 9100; width: 220px; padding: 5px; background: var(--ink); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 10px 30px #0b131a80; }
+#menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border-radius: 2px; text-align: left; }
+#menu button:hover, #menu button:focus-visible { background: var(--lake); color: var(--ink); outline: 0; }
+#menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+
+/* ---------- desktop icons ---------- */
+#icons { position: fixed; left: 14px; top: calc(var(--bar) + 16px); display: grid; gap: 8px; }
+#icons button { width: 82px; padding: 8px 2px 6px; border-radius: 4px; display: grid; justify-items: center; gap: 5px; font-size: 13px; text-shadow: 0 1px 3px var(--ink), 0 0 6px var(--ink); }
+#icons svg { width: 34px; height: 34px; stroke-width: 1.3; filter: drop-shadow(0 1px 3px var(--ink)); }
+#icons button:hover { background: #1b283399; }
+
+/* ---------- windows ---------- */
+.win { position: fixed; display: flex; flex-direction: column; min-width: 260px; min-height: 160px; background: var(--ink); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; box-shadow: 0 8px 24px #0b131a66; }
+.win:focus { outline: 0; }
+.win.active { border-color: var(--lake); box-shadow: 0 14px 40px #0b131aa6; }
+.win.max { left: 0 !important; top: var(--bar) !important; width: 100vw !important; height: calc(100dvh - var(--bar)) !important; border-radius: 0; }
+.bar { display: grid; grid-template-columns: 84px 1fr 84px; align-items: center; height: 32px; flex: none; background: var(--ink-2); color: var(--mist); user-select: none; touch-action: none; cursor: grab; }
+.bar:active { cursor: grabbing; }
+.active .bar { color: var(--cloud); }
+.bar b { grid-column: 2; text-align: center; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar span { display: flex; justify-content: flex-end; padding-right: 4px; }
+.bar button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 3px; }
+.bar button svg { width: 12px; height: 12px; }
+.bar button:hover { background: var(--line); }
+.bar .x:hover { background: var(--lamp); color: var(--ink); }
+.body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.grip { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; }
+.max .grip { display: none; }
+
+.read { font: 15px/1.6 var(--text); }
+.read h1 { font-size: 26px; line-height: 1.2; margin: 0 0 10px; }
+.read p { margin: 0 0 12px; max-width: 62ch; }
+.list article { padding: 14px 0; border-top: 1px solid var(--line); }
+.list article:first-of-type { border-top: 0; padding-top: 0; }
+.list h2 { font-size: 18px; line-height: 1.3; margin: 0; }
+.list p { margin: 4px 0 0; }
+.list .state { color: var(--moss); font: 13px/1.5 var(--mono); }
+
+#notes .body { padding: 14px; }
+#notes p { margin: 0 6px 8px; color: var(--mist); }
+#notes button.run { display: grid; grid-template-columns: 9ch 1fr; gap: 8px; width: 100%; padding: 4px 6px; border-radius: 3px; text-align: left; }
+#notes button.run:hover { background: var(--line); }
+#notes code { font: inherit; font-weight: 600; color: var(--moss); }
+
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.thumbs button { font-size: 13px; }
+.thumbs span { position: relative; display: block; aspect-ratio: 16/9; margin-bottom: 5px; border-radius: 3px; overflow: hidden; isolation: isolate; }
+.thumbs i { position: absolute; inset: 0; }
+.thumbs .tint { opacity: 1; }
+.thumbs button[aria-pressed=true] span { outline: 2px solid var(--lake); outline-offset: 2px; }
+
+/* ---------- terminal ---------- */
+#term { background: #1b2833ee; }
+#term .body { padding: 12px 14px; cursor: text; overflow-wrap: anywhere; }
+#out > div { white-space: pre-wrap; min-height: 1.5em; }
+#term form { display: flex; gap: 1ch; }
+.ps { color: var(--aqua); white-space: pre; } .ps em { color: var(--lake); font-style: normal; }
+#cmd { flex: 1; min-width: 0; font: inherit; color: inherit; background: none; border: 0; padding: 0; outline: 0; caret-color: var(--cliff); caret-shape: block; }
+.dim { color: var(--mist); } .err { color: var(--lamp); } .ok { color: var(--moss); }
+#out .fetch { display: flex; gap: 28px; align-items: center; white-space: normal; margin: 4px 0 10px; }
+.fetch pre { margin: 0; font: 600 13px/1.2 var(--mono); }
+.fetch dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0 2ch; }
+.fetch dt { color: var(--aqua); } .fetch dd { margin: 0; }
+.fetch .who { grid-column: 1/-1; color: var(--aqua); font-weight: 600; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.fetch .sw { grid-column: 1/-1; display: flex; margin-top: 8px; } .sw i { width: 26px; height: 14px; }
+
+#boot { position: fixed; inset: 0; z-index: 9999; background: #10181f; padding: 24px; white-space: pre-wrap; }
+
+/* ---------- phones: terminal on top, notes below, everything else full screen ---------- */
+@media (max-width: 720px) {
+  #icons, #spaces, .grip, .bar .m, #tasks span, #clock span, #panel .itch span { display: none; }
+  .watching .win { opacity: 0; pointer-events: none; } /* windows fill a phone screen, so step aside for the train */
+  .bar { cursor: default; }
+  .win { left: 0 !important; width: 100vw !important; top: var(--bar) !important; height: calc(100dvh - var(--bar)) !important; border-radius: 0; }
+  #term:not(.max) { height: calc(56dvh - var(--bar)) !important; }
+  #notes:not(.max) { top: 56dvh !important; height: 44dvh !important; }
+  #cmd { font-size: 16px; } /* smaller than 16px makes iOS zoom in on focus */
+  .fetch pre { font-size: 10px; } .fetch dl { font-size: 12px; } #out .fetch { gap: 14px; }
+  .sw i { width: 18px; }
+  #notes button.run { padding: 8px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .ringing #lamps circle { animation: none; } }
+</style>
 </head>
-<body>
-  <h1>sudo</h1>
-  <div class="subtitle">Developer & builder. Making cool things on the internet.</div>
+<body data-sky="day">
 
-  <h2>Projects</h2>
-  <div class="card">
-    <h3>Project One</h3>
-    <p>A brief description of what this project does and the tools used to build it.</p>
-  </div>
-  <div class="card">
-    <h3>Project Two</h3>
-    <p>Another cool script, bot, or web app you are working on.</p>
-  </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-spine" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M9 2h6v3h5v2h-5v2H9V7H4V5h5zM9 9.500h6v3h5v2h-5v2H9v-2H4v-2h5zM9 17h6v2h4v2h-4v2H9v-2H5v-2h4z"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.500"/><path d="m7 9 3 3-3 3M12.500 15H17"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM15 3v4h4M8.500 11.500h7M8.500 15.500h5"/></symbol>
+  <symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></symbol>
+  <symbol id="i-games" viewBox="0 0 24 24"><path d="M7.500 7h9c3 0 4.500 3 4.500 7.500 0 3.500-2.800 4.200-4.300 1.500H7.300C5.800 18.700 3 18 3 14.500 3 10 4.500 7 7.500 7zM8.500 9.800v3.600M6.700 11.600h3.600M15 10.700v.01M17 12.700v.01"/></symbol>
+  <symbol id="i-ideas" viewBox="0 0 24 24"><path d="M9 17c0-2.500-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5-3 7.500zM9.500 20.500h5"/></symbol>
+  <symbol id="i-sky" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.500"/><path d="m3 16 5-5 4 4 3-3 6 5"/><circle cx="16" cy="8.500" r="1.300"/></symbol>
+  <symbol id="i-train" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="2.500"/><path d="M5 11h14M12 3v8M8.500 14v.01M15.500 14v.01M8 17l-2.500 4M16 17l2.500 4"/></symbol>
+  <symbol id="i-itch" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13.500V20H4V6h6.500"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M7 6a8 8 0 1 0 10 0"/></symbol>
+  <symbol id="i-min" viewBox="0 0 12 12"><path d="M2 9.500h8"/></symbol>
+  <symbol id="i-max" viewBox="0 0 12 12"><path d="M2 2h8v8H2z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 12 12"><path d="m2 2 8 8M10 2l-8 8"/></symbol>
+  <!-- the posts and barriers that stand in front of the rails, so the train goes behind them -->
+  <clipPath id="nearby" clipPathUnits="objectBoundingBox"><path id="nearPath" transform="scale(.000390625 .000694444)" clip-rule="evenodd"/></clipPath>
+</svg>
 
-  <div class="links">
-    <a href="https://github.com" target="_blank">GitHub</a>
-    <a href="https://discord.com" target="_blank">Discord</a>
+<div id="wall" aria-hidden="true"><div id="stage">
+  <div class="pic"></div>
+  <svg id="train" viewBox="0 0 4560 430">
+    <defs><g id="car">
+      <path d="M40 372h1420v26H40z" fill="#2c3238"/>
+      <g fill="#23282d"><circle cx="190" cy="400" r="26"/><circle cx="300" cy="400" r="26"/><circle cx="1200" cy="400" r="26"/><circle cx="1310" cy="400" r="26"/></g>
+      <rect y="30" width="1500" height="346" rx="16" fill="#b9c9cd"/>
+      <path d="M16 30h1468l-30-18H46z" fill="#7d9099"/>
+      <path d="M0 262h1500v40H0z" fill="#3f7f9d"/><path d="M0 310h1500v9H0z" fill="#3f7f9d"/>
+      <g fill="#f3dfae"><path d="M50 92h150v116H50zM430 92h260v116H430zM810 92h260v116H810zM1300 92h150v116h-150z"/></g>
+      <g fill="#a5b7bc" stroke="#6f838c" stroke-width="5"><path d="M236 72h158v300H236zM726 72h48v300h-48zM1106 72h158v300h-158z"/></g>
+      <g fill="#f3dfae"><path d="M254 92h54v116h-54zM322 92h54v116h-54zM1124 92h54v116h-54zM1192 92h54v116h-54z"/></g>
+      <path d="M315 72v300M1185 72v300" stroke="#6f838c" stroke-width="5"/>
+    </g></defs>
+    <path d="M1490 90h50v270h-50zM3020 90h50v270h-50z" fill="#2c3238"/>
+    <use href="#car"/><use href="#car" x="1530"/><use href="#car" x="3060"/>
+    <path d="M4460 86h100v126h-100z" fill="#2b4150"/><rect x="4526" y="270" width="34" height="24" fill="#fff3c9"/>
+  </svg>
+  <div class="pic" id="front"></div>
+  <div class="tint dusk"></div><div class="tint night"></div>
+  <svg id="lamps" viewBox="0 0 2560 1440">
+    <radialGradient id="red"><stop offset=".2" stop-color="#ffd0c4"/><stop offset=".32" stop-color="#ff4a3c"/><stop offset=".42" stop-color="#ff4a3c" stop-opacity=".45"/><stop offset="1" stop-color="#ff4a3c" stop-opacity="0"/></radialGradient>
+    <g fill="url(#red)"><circle cx="772" cy="991" r="62"/><circle class="b" cx="912" cy="991" r="62"/><circle cx="1506" cy="1019" r="42"/><circle class="b" cx="1587" cy="1020" r="42"/></g>
+  </svg>
+</div></div>
+
+<nav id="icons" aria-label="Desktop"></nav>
+
+<main id="desk">
+  <!-- To edit the site, change the text in the windows below. data-pos is left%, top%, width px, height px. -->
+
+  <section class="win" id="term" data-title="Terminal" data-pos="10,9,660,440">
+    <div class="body">
+      <div id="out" role="log" aria-label="Terminal output"></div>
+      <form autocomplete="off"><label class="ps" for="cmd">sudo@sekitsui <em>~</em> $</label><input id="cmd" aria-label="Command" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></form>
+    </div>
+  </section>
+
+  <section class="win" id="notes" data-title="Notes" data-pos="100,9,330,408">
+    <div class="body">
+      <p>Type these in the terminal, or click one.</p>
+      <div id="cheats"></div>
+    </div>
+  </section>
+
+  <section class="win" id="about" data-title="About me" data-pos="44,48,440,270">
+    <div class="body read">
+      <h1>I'm sudo.</h1>
+      <p>I make indie games and put them on itch.io as sekitsui.</p>
+      <p>Sekitsui is the spine.</p>
+      <p><a class="itch">See my games on itch.io</a></p>
+    </div>
+  </section>
+
+  <section class="win" id="games" data-title="Games" data-pos="38,44,520,270">
+    <div class="body read list">
+      <article>
+        <h2>Lullbail</h2><div class="state">In development, Godot</div>
+        <p>Surfing around an open bay at sunset. Catch waves, or get off the board and walk into town.</p>
+      </article>
+      <article>
+        <h2>HALFLIGHT</h2><div class="state">In development, Windows and Mac</div>
+        <p>A rhythm game with three modes: Circles, Orbit and Duet.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="win" id="ideas" data-title="Future games and ideas" data-pos="30,62,460,180">
+    <div class="body read list">
+      <article>
+        <h2>Room 6</h2><div class="state">Upcoming, psychological horror</div>
+        <p>A psychological horror game with paranormal happenings.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="win" id="sky" data-title="Wallpaper" data-pos="100,92,440,190">
+    <div class="body"><div class="thumbs"></div></div>
+  </section>
+</main>
+
+<header id="panel">
+  <div>
+    <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg class="i"><use href="#i-spine"/></svg></button>
+    <div id="spaces" role="group" aria-label="Workspaces"></div>
+    <div id="tasks" role="group" aria-label="Open windows"></div>
   </div>
+  <time id="clock"></time>
+  <div class="right">
+    <a class="itch" aria-label="sekitsui on itch.io"><svg class="i"><use href="#i-itch"/></svg><span>itch.io</span></a>
+    <button id="power" aria-label="Reboot"><svg class="i"><use href="#i-power"/></svg></button>
+  </div>
+</header>
+<div id="menu" hidden></div>
+<div id="boot" hidden></div>
+<noscript><p style="position:fixed;inset:40% 0 auto;text-align:center;background:#1b2833;padding:20px">This desktop needs JavaScript. You can still find my games at <a href="https://sekitsui.itch.io">sekitsui.itch.io</a>.</p></noscript>
+
+<script>
+const ITCH = 'https://sekitsui.itch.io';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const icon = id => { const t = document.createElement('template'); t.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`; return t.content.firstChild; };
+const phone = matchMedia('(max-width: 720px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const BAR = 36;
+
+/* ---------- windows ---------- */
+const wins = $$('.win');
+let space = 1, top_ = 10, active = null;
+const state = new Map(wins.map(w => [w, { open: false, min: false, space: 1 }]));
+const shown = w => { const s = state.get(w); return s.open && !s.min && s.space === space; };
+
+function sync() {
+  if (!active || !shown(active)) active = wins.filter(shown).sort((a, b) => b.style.zIndex - a.style.zIndex)[0] || null;
+  for (const w of wins) { w.hidden = !shown(w); w.classList.toggle('active', w === active); }
+  $('#tasks').replaceChildren(...wins.filter(w => state.get(w).open && state.get(w).space === space).map(w => {
+    const b = el('button', { className: w === active ? 'on' : '', title: w.dataset.title, onclick: () => w === active ? minimise(w) : open(w.id) }, icon(w.id), el('span', {}, w.dataset.title));
+    b.setAttribute('aria-label', w.dataset.title);
+    return b;
+  }));
+  $$('#spaces button').forEach((b, i) => {
+    b.setAttribute('aria-pressed', i + 1 === space);
+    b.className = wins.some(w => state.get(w).open && state.get(w).space === i + 1) ? 'has' : '';
+  });
+}
+function raise(w) { if (active !== w || !w.style.zIndex) { w.style.zIndex = ++top_; active = w; sync(); } }
+function focusIn(w) {
+  if (!w) return;
+  if (w.id !== 'term') w.focus({ preventScroll: true });
+  else if (!phone.matches) $('#cmd').focus({ preventScroll: true }); // on phones this would pop the keyboard up
+}
+function place(w) {
+  const [x, y, ww, hh] = w.dataset.pos.split(',').map(Number), W = innerWidth, H = innerHeight - BAR;
+  const width = Math.min(ww, W - 20), height = Math.min(hh, H - 20);
+  Object.assign(w.style, { width: width + 'px', height: height + 'px',
+    left: Math.max(10, Math.min(W * x / 100, W - width - 20)) + 'px',
+    top: BAR + Math.max(10, Math.min(H * y / 100 - 20, H - height - 16)) + 'px' });
+}
+function open(id, takeFocus = true) {
+  const w = document.getElementById(id), s = state.get(w);
+  if (!w.style.width) place(w);
+  s.open = true; s.min = false; s.space = space;
+  w.hidden = false;
+  raise(w); sync();
+  if (takeFocus) focusIn(w);
+}
+function close(w) { const s = state.get(w); s.open = false; w.classList.remove('max'); sync(); focusIn(active); }
+function minimise(w) { state.get(w).min = true; sync(); focusIn(active); }
+function goSpace(n) { space = n; sync(); }
+
+function drag(handle, start) {
+  handle.addEventListener('pointerdown', e => {
+    if (e.button || e.target.closest('button') || phone.matches) return;
+    const move = start(), x = e.clientX, y = e.clientY;
+    if (!move) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const on = ev => move(ev.clientX - x, ev.clientY - y);
+    handle.addEventListener('pointermove', on);
+    handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', on), { once: true });
+  });
+}
+// keeps part of the title bar on screen so a window can always be grabbed again
+function moveTo(w, x, y) {
+  w.style.left = Math.max(120 - w.offsetWidth, Math.min(innerWidth - 120, x)) + 'px';
+  w.style.top = Math.max(BAR, Math.min(innerHeight - 34, y)) + 'px';
+}
+for (const w of wins) {
+  w.hidden = true; w.tabIndex = -1; w.setAttribute('role', 'region'); w.setAttribute('aria-label', w.dataset.title);
+  const btn = (cls, ic, label, onclick) => { const b = el('button', { className: cls, onclick, title: label }, icon(ic)); b.setAttribute('aria-label', label); return b; };
+  const bar = el('div', { className: 'bar', ondblclick: e => e.target.closest('button') || w.classList.toggle('max') }, el('b', {}, w.dataset.title),
+    el('span', {}, btn('', 'min', 'Minimise', () => minimise(w)), btn('m', 'max', 'Maximise', () => w.classList.toggle('max')), btn('x', 'x', 'Close', () => close(w))));
+  const grip = el('div', { className: 'grip' });
+  w.prepend(bar); w.append(grip);
+  w.addEventListener('pointerdown', e => { if (!e.target.closest('.bar button')) raise(w); });
+  w.addEventListener('focusin', () => shown(w) && raise(w));
+  drag(bar, () => { if (w.classList.contains('max')) return; const x = w.offsetLeft, y = w.offsetTop; return (dx, dy) => moveTo(w, x + dx, y + dy); });
+  drag(grip, () => { const a = w.offsetWidth, b = w.offsetHeight; return (dx, dy) => { w.style.width = a + dx + 'px'; w.style.height = b + dy + 'px'; }; });
+}
+addEventListener('resize', () => { if (!phone.matches) wins.filter(shown).forEach(w => w.classList.contains('max') || moveTo(w, w.offsetLeft, w.offsetTop)); });
+
+/* ---------- wallpaper ---------- */
+function setSky(s) {
+  document.body.dataset.sky = s;
+  try { localStorage.sky = s; } catch {}
+  $$('.thumbs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s));
+}
+$('.thumbs').append(...['day', 'dusk', 'night'].map(s => {
+  const b = el('button', { onclick: () => setSky(s) }, el('span', {}, el('i', { className: 'pic' }), el('i', { className: 'tint ' + s })), s[0].toUpperCase() + s.slice(1));
+  b.dataset.s = s;
+  return b;
+}));
+
+// outline of everything nearer than the rails, in wallpaper pixels
+const box = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
+$('#nearPath').setAttribute('d', box(0, 1358, 2560, 82)
+  + [52, 146, 241, 335, 430, 523, 618, 1883, 1979, 2073, 2170, 2263, 2358, 2452, 2545].map(x => box(x, 1293, 22, 65)).join('')
+  + box(688, 1298, 197, 60) + box(715, 1315, 142, 43) + box(1621, 1300, 198, 58) + box(1651, 1318, 141, 40) + 'M1573 1328l48 22v8h-48z');
+
+let training = false;
+async function train() {
+  if (training) return false;
+  training = true;
+  const st = $('#stage'), t = $('#train');
+  st.classList.add('ringing'); document.body.classList.add('watching');
+  await wait(1800);
+  if (!still.matches) {
+    st.classList.add('passing');
+    // the lamps stand behind the train, so hide each one from the nose reaching it until the tail clears
+    const speed = 7205 / 6500;
+    $$('#lamps circle').forEach(c => c.animate({ visibility: ['hidden', 'hidden'] }, { delay: (+c.getAttribute('cx') + 46) / speed, duration: 4560 / speed }));
+    await t.animate([{ transform: 'translateX(-101%)' }, { transform: 'translateX(57%)' }], { duration: 6500, easing: 'linear' }).finished;
+    st.classList.remove('passing');
+  }
+  await wait(900);
+  st.classList.remove('ringing'); document.body.classList.remove('watching');
+  training = false;
+  return true;
+}
+
+/* ---------- terminal ---------- */
+const out = $('#out'), cmd = $('#cmd'), born = Date.now();
+const print = (x = '', cls = '') => { out.append(el('div', { className: cls }, x)); $('#term .body').scrollTop = 1e9; };
+const titles = id => $$(`#${id} h2`).map(h => h.textContent);
+const textOf = id => $$(`#${id} .body > *`).map(e => e.innerText || e.textContent.replace(/\s+/g, ' ').trim()).join('\n\n');
+const files = { 'about.txt': () => textOf('about'), 'games/': () => titles('games').join('\n'), 'ideas/': () => titles('ideas').join('\n') };
+const file = a => files[a] || files[a + '/'] || files[a?.replace(/^(\.|~)?\//, '')];
+
+const spine = ['   ___   ', '__/ o \\__', '\\_     _/', '  \\___/  ', '   |=|   '];
+function fetchInfo() {
+  const s = Math.floor((Date.now() - born) / 1000), dl = el('dl'), colours = ['lamp', 'cliff', 'moss', 'aqua', 'lake', 'iris', 'cloud'];
+  dl.append(el('div', { className: 'who' }, 'sudo@sekitsui'));
+  for (const [k, v] of [['OS', 'Arch Linux, btw'], ['Host', 'your browser'], ['Kernel', 'index.html'], ['Uptime', s < 60 ? s + 's' : Math.floor(s / 60) + 'm'],
+    ['Packages', `${titles('games').length} games, ${titles('ideas').length} upcoming`], ['Screen', `${innerWidth}x${innerHeight}`], ['Shell', 'type help'], ['Itch', 'sekitsui']]) dl.append(el('dt', {}, k), el('dd', {}, v));
+  const sw = el('div', { className: 'sw' }, ...colours.map(c => { const i = el('i'); i.style.background = `var(--${c})`; return i; }));
+  dl.append(sw);
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true');
+  ['aqua', 'lake', 'iris'].forEach((c, n) => spine.forEach(l => { const r = el('span', {}, ' '.repeat([1, 0, 1][n]) + l + '\n'); r.style.color = `var(--${c})`; pre.append(r); }));
+  print(el('div', { className: 'fetch' }, pre, dl));
+}
+
+const app = id => () => { open(id, false); print('Opened ' + document.getElementById(id).dataset.title + '.', 'dim'); };
+const sky = s => () => { setSky(s); print('Wallpaper set to ' + s + '.', 'dim'); };
+// Commands with a description show up in help and in the notes window.
+const commands = {
+  about: ['who I am', app('about')],
+  games: ["what I'm making now", app('games')],
+  ideas: ['future games and ideas', app('ideas')],
+  itch: ['open my itch.io page', () => { const a = el('a', { href: ITCH, target: '_blank', rel: 'noopener' }, ITCH); print(a); a.click(); }],
+  sl: ['watch the crossing', async () => {
+    if (training) return print('One train at a time.', 'dim');
+    print('Train approaching. Look behind the windows.', 'ok');
+    await train(); print('Train passed.', 'dim');
+  }],
+  day: ['daytime wallpaper', sky('day')],
+  dusk: ['sunset wallpaper', sky('dusk')],
+  night: ['night wallpaper', sky('night')],
+  fastfetch: ['system info', fetchInfo],
+  clear: ['clear the terminal', () => out.replaceChildren()],
+  help: ['list every command', () => {
+    for (const [k, [d]] of Object.entries(commands)) if (d) print(k.padEnd(11) + d);
+    print('Also works: ls, cat, open, close, history, date, reboot. Tab completes, up arrow repeats.', 'dim');
+  }],
+  neofetch: ['', fetchInfo],
+  notes: ['', app('notes')],
+  wallpaper: ['', app('sky')],
+  ls: ['', a => a && a[0] !== '-' ? (file(a) ? print(file(a)()) : print(`ls: ${a}: no such file`, 'err')) : print(Object.keys(files).join('  '), 'ok')],
+  cat: ['', a => !a ? print('Use it like this: cat about.txt', 'dim') : file(a) ? print(file(a)()) : print(`cat: ${a}: no such file`, 'err')],
+  open: ['', a => { const w = findWin(a); w ? app(w.id)() : print('Pick one: ' + wins.map(w => w.id).join(', '), 'dim'); }],
+  close: ['', a => { const w = findWin(a); w ? (close(w), print('Closed ' + w.dataset.title + '.', 'dim')) : print('Pick one: ' + wins.map(w => w.id).join(', '), 'dim'); }],
+  history: ['', () => past.forEach((c, i) => print(String(i + 1).padStart(3) + '  ' + c))],
+  date: ['', () => print(new Date().toString())],
+  whoami: ['', () => print('A visitor. The one called sudo is me.')],
+  echo: ['', (...a) => print(a.join(' '))],
+  pwd: ['', () => print('/home/sudo')],
+  cd: ['', () => print("There's only one folder here. Try ls.", 'dim')],
+  uname: ['', () => print('Arch Linux, btw')],
+  pacman: ['', () => { print(':: Synchronising package databases...'); print(' there is nothing to do'); }],
+  rm: ['', () => print("rm: permission denied. sudo made this, sudo's keeping it.", 'err')],
+  vim: ['', () => print("Not opening that. You'd never get out.", 'dim')],
+  sudo: ['', (...a) => a.length ? exec(a.join(' ')) : print("That's me.")],
+  reboot: ['', () => boot()],
+  exit: ['', () => close($('#term'))],
+};
+const findWin = a => wins.find(w => w.id === { terminal: 'term', wallpaper: 'sky' }[a] || w.id === a);
+
+function exec(line) {
+  const [name, ...args] = line.trim().split(/\s+/), c = name.toLowerCase();
+  if (Object.hasOwn(commands, c)) return commands[c][1](...args);
+  print(`${name}: command not found. Type help to see what works.`, 'err');
+}
+const past = []; let at = 0;
+function run(line) {
+  const p = $('.ps').cloneNode(true);
+  print(el('span', {}, el('span', { className: 'ps' }, ...p.childNodes), ' ' + line));
+  if (!line.trim()) return;
+  past.push(line); at = past.length;
+  exec(line);
+}
+$('#term form').addEventListener('submit', e => { e.preventDefault(); const v = cmd.value; cmd.value = ''; run(v); });
+cmd.addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    at = Math.max(0, Math.min(past.length, at + (e.key === 'ArrowUp' ? -1 : 1)));
+    cmd.value = past[at] || '';
+  } else if (e.key === 'Tab' && !e.shiftKey && cmd.value) {
+    e.preventDefault();
+    const parts = cmd.value.split(' '), last = parts.pop();
+    const hits = (parts.length ? [...Object.keys(files), ...wins.map(w => w.id)] : Object.keys(commands)).filter(k => k.startsWith(last));
+    if (hits.length === 1) cmd.value = [...parts, hits[0]].join(' ') + (parts.length ? '' : ' ');
+    else if (hits.length) print(hits.join('  '), 'dim');
+  } else if (e.ctrlKey && e.key === 'l') { e.preventDefault(); out.replaceChildren(); }
+  else if (e.ctrlKey && e.key === 'c' && cmd.selectionStart === cmd.selectionEnd) { print('^C', 'dim'); cmd.value = ''; }
+});
+$('#term .body').addEventListener('click', e => { if (!e.target.closest('a') && getSelection().isCollapsed) cmd.focus({ preventScroll: true }); });
+
+$('#cheats').append(...Object.entries(commands).filter(([, [d]]) => d).map(([k, [d]]) =>
+  el('button', { className: 'run', onclick: () => { if (!shown($('#term'))) open('term', false); run(k); } }, el('code', {}, k), el('span', {}, d))));
+
+/* ---------- panel, menu, icons ---------- */
+$('#spaces').append(...[1, 2, 3].map(n => { const b = el('button', { onclick: () => goSpace(n) }, n); b.setAttribute('aria-label', 'Workspace ' + n); return b; }));
+$$('a.itch').forEach(a => Object.assign(a, { href: ITCH, target: '_blank', rel: 'noopener' }));
+$('#power').onclick = () => boot();
+const launch = (ic, label, onclick) => el('button', { onclick }, icon(ic), el('span', {}, label));
+const short = { ideas: 'Ideas', about: 'About me' };
+$('#icons').append(...['about', 'games', 'ideas', 'term', 'notes'].map(id => launch(id, short[id] || document.getElementById(id).dataset.title, () => open(id))));
+
+const menu = $('#menu'), menuBtn = $('#menuBtn');
+menu.append(...wins.map(w => launch(w.id, w.dataset.title, () => open(w.id))), el('hr'), launch('train', 'Call the train', () => train()), launch('power', 'Reboot', () => boot()));
+function showMenu(x, y) {
+  menu.hidden = false; menuBtn.setAttribute('aria-expanded', 'true');
+  menu.style.left = Math.min(x, innerWidth - menu.offsetWidth - 6) + 'px';
+  menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 6) + 'px';
+  $('button', menu).focus();
+}
+const hideMenu = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
+menuBtn.onclick = () => menu.hidden ? showMenu(6, BAR + 4) : hideMenu();
+menu.addEventListener('click', hideMenu, true);
+menu.addEventListener('keydown', e => {
+  const b = $$('button', menu), i = b.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (d) { e.preventDefault(); b[(i + d + b.length) % b.length].focus(); }
+});
+addEventListener('pointerdown', e => { if (!e.target.closest('#menu, #menuBtn')) hideMenu(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { hideMenu(); menuBtn.focus(); } });
+$('#wall').addEventListener('contextmenu', e => { e.preventDefault(); showMenu(e.clientX, e.clientY); });
+
+const tick = () => {
+  const d = new Date(), f = o => d.toLocaleString('en-GB', o);
+  $('#clock').replaceChildren(el('span', {}, f({ weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') + ' '), f({ hour: '2-digit', minute: '2-digit' }));
+};
+tick(); setInterval(tick, 1000);
+
+/* ---------- boot ---------- */
+async function boot(quick) {
+  const b = $('#boot');
+  if (!b.hidden) return;
+  if (!quick) {
+    b.hidden = false; b.replaceChildren();
+    let skip; const skipped = new Promise(r => skip = r);
+    addEventListener('pointerdown', skip, { once: true }); addEventListener('keydown', skip, { once: true });
+    const lines = ['Loading Linux linux ...', 'Loading initial ramdisk ...', ...['Mounted /home/sudo', 'Loaded wallpaper', 'Started railway crossing', 'Found ' + titles('games').length + ' games', 'Reached target sekitsui']];
+    await Promise.race([skipped, (async () => {
+      for (const [i, l] of lines.entries()) { b.append(...(i > 1 ? ['[  ', el('span', { className: 'ok' }, 'OK'), '  ] '] : []), l + '\n'); await wait(still.matches ? 0 : 190); }
+      await wait(350);
+    })()]);
+    removeEventListener('pointerdown', skip); removeEventListener('keydown', skip);
+    b.hidden = true;
+  }
+  for (const w of wins) { Object.assign(state.get(w), { open: false, min: false, space: 1 }); w.classList.remove('max'); w.style.width = ''; }
+  space = 1; out.replaceChildren();
+  open('notes', false); open('term');
+  fetchInfo(); print('Welcome. Type help, or click a command in the notes.');
+}
+let seen, saved; try { seen = sessionStorage.seen; saved = localStorage.sky; sessionStorage.seen = 1; } catch {}
+setSky(['day', 'dusk', 'night'].includes(saved) ? saved : 'day');
+boot(!!seen);
+</script>
 </body>
 </html>
